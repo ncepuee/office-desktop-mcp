@@ -3,7 +3,7 @@
 Use a separate virtual environment on Windows and an installed copy of the project. The worker starts in isolated Python mode and does not rely on the user site or a development PYTHONPATH.
 
 ```powershell
-py -3.13 -m venv .venv
+python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -e .
 python -m unittest discover -s tests -v
@@ -13,6 +13,8 @@ office-desktop-mcp --doctor
 ```
 
 The optional `python scripts/smoke.py --office` performs live checks on a signed-in desktop. Close PowerPoint first. See [validation](docs/validation.md).
+
+Build wheels in a fresh checkout. Run `python scripts/check_wheel.py <wheel-path>` before installation. The script checks the exact file list and compares each shipped module and license with its source. Update the allowlist deliberately when adding a public module. Keep all external providers, desktop files, local configuration, binaries and real test outputs outside the source tree.
 
 Submit focused pull requests with tests. Keep examples synthetic, retain licensing notices, and never commit local settings or generated Office files. Describe which checks ran on a real desktop. Avoid clipboard, active selection, window focus and global process termination.
 

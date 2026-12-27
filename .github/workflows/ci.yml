@@ -26,6 +26,8 @@ jobs:
           python -m pip wheel --no-deps . -w dist
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $wheel = Get-ChildItem -Path dist/*.whl
+          python scripts/check_wheel.py $wheel.FullName
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -m pip install $wheel.FullName
       - name: Check distribution
         run: |
