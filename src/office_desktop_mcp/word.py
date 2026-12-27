@@ -124,8 +124,32 @@ class Equation(_Action):
     linear: Text
 
 
+class MathType(_Action):
+    """Insert editable MathType OLE from LaTeX. Append here, or fill one existing body marker.
+    Numbered by default. Each inline reference marker must occur exactly once in body text.
+    MathType blocks are materialized after all ordinary Word actions.
+    """
+
+    op: Literal["mathtype"]
+    latex: str = Field(min_length=1, max_length=8000)
+    marker: Needle | None = None
+    numbered: bool = True
+    references: list[Needle] = Field(default_factory=list, max_length=12)
+
+    @model_validator(mode="after")
+    def validate_block(self) -> Self:
+        if not self.latex.strip() or "\0" in self.latex:
+            raise ValueError("Provide nonempty LaTeX without NUL characters")
+        if self.references and not self.numbered:
+            raise ValueError("References require a numbered MathType object")
+        tokens = self.references + ([self.marker] if self.marker is not None else [])
+        if len(set(tokens)) != len(tokens) or any(token.strip() != token for token in tokens):
+            raise ValueError("Use unique, trimmed markers")
+        return self
+
+
 WordAction = Annotated[
-    Union[Inspect, AppendParagraph, Replace, Format, AddTable, ReadTable, Comment, Equation],
+    Union[Inspect, AppendParagraph, Replace, Format, AddTable, ReadTable, Comment, Equation, MathType],
     Field(discriminator="op"),
 ]
 
@@ -193,6 +217,11 @@ def apply(doc, action: WordAction) -> dict:
         if action.start > length:
             raise ValueError("Start exceeds the main story")
         end = min(length, action.start + action.max_chars)
+        objects = 0
+        for idx in range(1, doc.InlineShapes.Count + 1):
+            shape = doc.InlineShapes(idx)
+            if shape.Type == 1 and str(shape.OLEFormat.ProgID).casefold() == "equation.dsmt4":
+                objects += 1
         return {
             "text": doc.Range(action.start, end).Text or "",
             "start": action.start,
@@ -202,6 +231,7 @@ def apply(doc, action: WordAction) -> dict:
             "tables": doc.Tables.Count,
             "comments": doc.Comments.Count,
             "equations": doc.OMaths.Count,
+            "mathtype": objects,
         }
 
     if isinstance(action, AppendParagraph):

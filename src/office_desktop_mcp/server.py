@@ -11,21 +11,23 @@ import subprocess
 import sys
 from typing import Annotated, Literal
 
-from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from . import excel, powerpoint, word
+from . import excel, mathtype_client, powerpoint, visio, word
 from .files import FORMATS, local_path
 
 SERVER = "office-desktop-mcp"
 READ = {"word": {"inspect", "read_table"}, "excel": {"read", "inspect", "markdown"}, "powerpoint": {"read"}}
-mcp = FastMCP(
+mcp = visio.OfficeMCP(
     SERVER,
     instructions=(
         "Local Windows Office. Work only with trusted files. Select word_document, excel_workbook "
         "or powerpoint_presentation. Batch actions in order. Use an absolute path and a fresh "
-        "filename for each output. Source files remain unchanged. Call office_examples for examples."
+        "filename for each output. When Visio is available, use manage_document, retain its diagramId and save "
+        "explicitly to a fresh outputPath. Close saved documents then manage_visio close. "
+        "Apply Visio equation tools to closed files with a separate output_path. "
+        "Call office_examples for examples."
     ),
 )
 safe = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
@@ -39,7 +41,7 @@ def office_status() -> dict:
     if sys.platform == "win32":
         import winreg
 
-        for name in ("Word", "Excel", "PowerPoint"):
+        for name in ("Word", "Excel", "PowerPoint", "Visio"):
             try:
                 with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, name + r".Application\CLSID"):
                     installed[name] = True
@@ -49,16 +51,20 @@ def office_status() -> dict:
         "version": version(SERVER),
         "windows": sys.platform == "win32",
         "com_registered": installed,
+        "mathtype2word_configured": mathtype_client.configured(),
+        "visio": mcp.visio_status(),
         "root": os.getenv("OFFICE_MCP_ROOT"),
         "cwd": str(Path.cwd()),
-        "existing_files": "never overwrite",
+        "existing_files": "Word, Excel and PowerPoint require new destinations. Visio uses native save semantics.",
         "powerpoint": "requires no running PowerPoint instance",
     }
 
 
 @mcp.tool(annotations=safe)
-def office_examples(app: Literal["word", "excel", "powerpoint"]) -> dict:
+def office_examples(app: Literal["word", "excel", "powerpoint", "visio"]) -> dict:
     """Get example actions to create and then read a document. Does not touch files."""
+    if app == "visio":
+        return visio.example()
     module = {"word": word, "excel": excel, "powerpoint": powerpoint}[app]
     filename = "example" + FORMATS[app][0]
     return {
@@ -103,7 +109,7 @@ def run(kind, actions, source, output, pdf) -> dict:
             encoding="utf-8",
             errors="replace",
             creationflags=subprocess.CREATE_NO_WINDOW,
-            timeout=120,
+            timeout=1080 if any(a.op == "mathtype" for a in actions) else 120,
         )
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError(
@@ -124,6 +130,10 @@ def word_document(
 ) -> dict:
     """Read or create a DOCX. Edit paragraphs, ranges, tables, comments and native equations.
     Omit source for a blank document. Provide a new output path for writes. Optional pdf path.
+    With a configured external MathType2Word provider use op=mathtype and latex to insert editable
+    MathType OLE. Check office_status.mathtype2word_configured first. Omit marker to append here,
+    or supply an existing paragraph marker. Use op=equation for Word UnicodeMath. MathType
+    rendering is a final pass. Inspect the saved output in a second call for final counts.
     Read with inspect or read_table. Word offsets are zero-based. Other indices start at 1."""
     return run("word", actions, source, output, pdf)
 

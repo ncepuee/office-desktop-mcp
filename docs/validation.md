@@ -1,5 +1,14 @@
 # Desktop validation
 
+## 1.1.0 integration checks
+
+- The base server exposes five tools. Offline tests use simulated MCP sessions to check provider identity, tool discovery, response forwarding, serialization and failure handling. CI also checks the wheel allowlist against the checkout.
+- A Windows desktop test connected the Microsoft Visio MCP preview and optional local equation providers to Codex. It exercised all 18 tools, including Excel and PowerPoint creation and readback. These integrations require separately installed software. Hosted CI does not run desktop Office.
+- A synthetic drawing retained three native nodes and two connectors after a label update, save and reopen. Three equations imported from Word retained native data and previews after a second save in Visio. We checked the embedded data and the rendered output. Interactive double-click editing in Visio was outside this test.
+- Hidden mode can show a splash screen and the main window briefly at startup. Both PDF export intents distorted some equations in the multi-equation drawing. PNG output at 300 dpi rendered correctly. Check the final output before distributing it.
+
+## 1.0.0 baseline
+
 The 1.0.0 implementation was exercised on Windows x64 with Office LTSC 2024 (16.0.17932.21236), Python 3.13 and Codex CLI 0.180.0. The local run used an ephemeral Codex session, the MCP tool inventory and actual tool calls. It opened no personal files. CI runs the offline suite and a stdio handshake without installed Office.
 
 | App | Create, export and reopen | Edit a separate copy |

@@ -1,9 +1,9 @@
 <p align="center"><img src="https://raw.githubusercontent.com/ncepuee/office-desktop-mcp/main/assets/logo.svg" width="104" height="104" alt="Office Desktop MCP"></p>
 <h1 align="center">Office Desktop MCP</h1>
 <p align="center"><a href="README.md">English</a> · 简体中文</p>
-<p align="center">在 Windows 后台操作 Word、Excel 和 PowerPoint，生成可继续编辑的 Office 原生文件。</p>
+<p align="center">一个本地 MCP 入口，连接 Word、Excel、PowerPoint 和可选的 Visio。</p>
 <p align="center">
-  <a href="https://github.com/ncepuee/office-desktop-mcp/releases/tag/v1.0.0"><img alt="Release v1.0.0" src="https://img.shields.io/badge/release-v1.0.0-1670c4"></a>
+  <a href="https://github.com/ncepuee/office-desktop-mcp/releases/tag/v1.1.0"><img alt="Release v1.1.0" src="https://img.shields.io/badge/release-v1.1.0-1670c4"></a>
   <a href="https://github.com/ncepuee/office-desktop-mcp/actions/workflows/ci.yml"><img alt="Windows CI" src="https://github.com/ncepuee/office-desktop-mcp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://www.python.org/downloads/windows/"><img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776ab"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-197765"></a>
@@ -11,38 +11,48 @@
 </p>
 <p align="center"><a href="#install">安装</a> · <a href="#usage">使用</a> · <a href="SECURITY.md">安全</a> · <a href="CONTRIBUTING.md">贡献</a></p>
 
-这是独立开发的开源 MCP 服务，通过本机 Office COM 接口工作。一次调用可以依次完成新建、编辑和 PDF 导出。修改已有文档时会生成新副本，原件保留。
+[下载 Windows 安装包](https://github.com/ncepuee/office-desktop-mcp/releases/download/v1.1.0/office_desktop_mcp-1.1.0-py3-none-any.whl) · [SHA-256](https://github.com/ncepuee/office-desktop-mcp/releases/download/v1.1.0/SHA256SUMS.txt) · [Release v1.1.0](https://github.com/ncepuee/office-desktop-mcp/releases/tag/v1.1.0)
 
-| 工具 | 支持的功能 |
-|---|---|
-| [word_document](docs/word.md) | 读取、查找替换、标题、范围格式、三线表、批注和 Word 原生公式 |
-| [excel_workbook](docs/excel.md) | 工作表、区域读写、基础公式、样式、原生图表、Markdown 和列重排副本 |
-| [powerpoint_presentation](docs/powerpoint.md) | 幻灯片、背景、文本框、图形、连接线、表格与按名称定位编辑 |
-| `office_status` | 查看版本、COM 注册状态和目录设置 |
-| `office_examples` | 获取新建与回读文件的示例参数 |
+通过 Codex 等本地 stdio 客户端生成可继续编辑的 Office 文件。Word、Excel 和 PowerPoint 操作副本，修改结果写入新路径。**Visio 会跨调用保留图纸**，请在关闭前显式另存到新路径。
+
+| 配置 | 可用工具数 | 功能 |
+|---|---:|---|
+| 基础安装 | 5 | [Word](docs/word.md) 段落、三线表与原生公式，[Excel](docs/excel.md) 公式与图表，[PowerPoint](docs/powerpoint.md) 幻灯片与连接线，以及状态查询和调用示例 |
+| 接入[微软 Visio Desktop MCP](docs/visio.md) | 13 | 检索模具，创建与编辑原生形状，读取连接关系，检查布局，保存 VSDX 并导出页面 |
+| 再接入兼容的外部 Visio 公式服务 | 18 | 环境探测、单条和批量插入公式、从 Word 导入公式、检查嵌入对象 |
+
+**安装包包含 Office 基础工具和连接器。** 桌面软件和可选服务需要另行获得授权并安装。接入兼容的 Word 公式服务后，`word_document` 可使用 `mathtype` 操作。Word 原生公式可独立使用。本仓库不分发两个外部 MathType 服务的实现。
 
 <a id="install"></a>
-## 安装到 Codex
+## 在 Windows 上安装
 
-需要已登录的 Windows 桌面、已激活的桌面版 Office、Python 3.11 或以上版本和 Codex CLI。先完成 Office 首次启动设置，关闭 PowerPoint。以下 PowerShell 命令以 Python 3.13 为例，其他版本请调整启动器参数。
+使用已登录的 Windows 桌面、已授权的 Office、Python 3.11+ 和本地 MCP 客户端。请先完成所需应用的首次启动设置。以下命令使用 PowerShell、Codex CLI 和 PATH 中的 Python。
 
 ```powershell
 $envPath = Join-Path $env:LOCALAPPDATA "Programs\office-desktop-mcp"
-py -3.13 -m venv $envPath
+python -m venv $envPath
 $python = Join-Path $envPath "Scripts\python.exe"
-& $python -m pip install "https://github.com/ncepuee/office-desktop-mcp/releases/download/v1.0.0/office_desktop_mcp-1.0.0-py3-none-any.whl"
+& $python -m pip install "https://github.com/ncepuee/office-desktop-mcp/releases/download/v1.1.0/office_desktop_mcp-1.1.0-py3-none-any.whl"
 $server = Join-Path $envPath "Scripts\office-desktop-mcp.exe"
 & $server --doctor
 codex mcp add office-desktop-mcp -- $server
 codex mcp get office-desktop-mcp
 ```
 
-新开 Codex 会话并调用 `office_status`。其他支持 stdio 的客户端可直接使用启动程序的完整路径，无需参数。建议将启动超时设为 30 秒，工具调用超时设为 150 秒。[源码安装与开发说明](CONTRIBUTING.md)。
+新开 Codex 会话，调用 `office_status` 查看应用和服务状态。其他 stdio 客户端可将启动程序的绝对路径设为命令，参数留空。建议启动超时 30 秒，常规文档作业超时 150 秒。长时间联动任务可在现有服务配置节中设置 `tool_timeout_sec = 1200`。
+
+**从 1.0.0 升级**时，用原虚拟环境的 Python 安装上方的新版 wheel，保留现有注册并重启客户端。回退时重新安装[上一版安装包](https://github.com/ncepuee/office-desktop-mcp/releases/tag/v1.0.0)，并恢复原客户端设置。
+
+## 启用 Visio
+
+按 [Visio 配置与工具指南](docs/visio.md) 使用 .NET 10 安装微软预览版，再指定本机服务入口。绘图功能无需私有公式服务。`office_status` 确认 8 个 Visio 工具就绪后，可停用重复的 `visio-local` 注册。
 
 <a id="usage"></a>
 ## 使用示例
 
-可以直接提出“用 Word 写一份带标题、三线表和公式的报告，同时导出 PDF，重开文档核对表格”。也可以用 `office_examples` 获取示例，参数 `app` 可选 `word`、`excel`、`powerpoint`。下面的 `excel_workbook` 请求会生成带公式和图表的工作簿。
+可直接提出“绘制一张含三个步骤和两条连接线的 Visio 流程图，检查布局，导出 PNG，另存为可编辑的 VSDX，使用新文件名”。用 `office_examples` 和参数 `{"app":"visio"}` 查看调用流程。请在同一会话中沿用返回的 `diagramId`。保存行为见[微软文档](https://microsoft.github.io/Visio-Desktop-MCP-Server/tools/manage-document/)。
+
+没有 Visio 也可在可写目录中试用下面的 `excel_workbook` 请求。
 
 ```json
 {
@@ -56,16 +66,14 @@ codex mcp get office-desktop-mcp
 }
 ```
 
-用 `{"source":"counts.xlsx","actions":[{"op":"read","range":"B4"}]}` 读回 B4，结果应为 12。再次运行时请更换输出文件名。
+用 `{"source":"counts.xlsx","actions":[{"op":"read","range":"B4"}]}` 读回 B4，结果应为 **12**。再次运行时请换用新的输出文件名。
 
-- 建议使用已存在本地目录的绝对路径。相对路径从服务工作目录解析。可为服务设置环境变量 `OFFICE_MCP_ROOT`，将文件读写限定在指定的现有目录内。
-- 省略 `source` 可新建文档。修改已有文件要给出新的 `output` 路径。只读操作可仅传 `source` 和 `actions`。可选的 `pdf` 也必须是新路径。每批最多执行 100 个操作。
-- 每次调用使用独立的工作进程和文档副本，返回操作结果、输出路径和运行诊断。原生文件与 PDF 分别写入，如果 PDF 写入失败，重试前请检查是否已生成原生文件。
+## 使用边界与安全
 
-## 适用边界
+- 只处理可信本地文件。基础工具支持未加密、最大 128 MiB 的 DOCX、XLSX、PPTX，每次最多执行 100 个有序操作。操作演示文稿前请先关闭 PowerPoint。
+- `OFFICE_MCP_ROOT` 限定基础工具的路径，同时停用两个 Visio 服务。`VISIO_MCP_ROOT` 仅指定图纸的默认输出目录。详见[文件与会话安全说明](SECURITY.md)。
+- Visio 冷启动时可能短暂显示窗口。导出含多个公式的 PDF 时，请检查公式是否出现横向变形。[验证报告](docs/validation.md)分别记录 CI 和桌面实测范围。
 
-限可信、本地、未加密的 DOCX、XLSX 和 PPTX 文件，输入最大 128 MiB。详见[安全说明](SECURITY.md)。已有 PowerPoint 进程时，演示文稿操作会停止以保护现有会话。操作期间避免同时启动对应程序。加载项、首次运行或授权对话框可能打断后台操作。仅面向已登录的 Windows 桌面。CI 验证安装包及离线测试，[实机验证范围](docs/validation.md)另列。
+## 许可与来源
 
-## 开源与来源
-
-采用 [MIT 许可](LICENSE)。项目源自对 [Microsoft UFO](https://github.com/microsoft/UFO) 的本地验证，由社区独立维护，与微软官方无隶属关系。[第三方声明](NOTICE.md) · [版本记录](CHANGELOG.md)
+社区独立维护，采用 [MIT 许可](LICENSE)，源自对 [Microsoft UFO](https://github.com/microsoft/UFO) 的本地验证。外部软件各自适用其许可条款。[第三方声明](NOTICE.md) · [版本记录](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md)

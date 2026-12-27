@@ -98,9 +98,16 @@ class WordTests(unittest.TestCase):
     def test_inspect_bounds(self):
         doc = Mock()
         doc.Content.End = 17
+        doc.InlineShapes.Count = 3
+        doc.InlineShapes.side_effect = [
+            Mock(Type=1, OLEFormat=Mock(ProgID="Equation.DSMT4")),
+            Mock(Type=1, OLEFormat=Mock(ProgID="Excel.Sheet.12")),
+            Mock(Type=3),
+        ]
         doc.Range.return_value.Text = "body"
         result = apply(doc, validate({"op": "inspect", "start": 12, "max_chars": 10}))
         self.assertEqual(result["end"], 16)
+        self.assertEqual(result["mathtype"], 1)
         doc.Range.assert_called_once_with(12, 16)
         with self.assertRaises(ValueError):
             apply(doc, validate({"op": "inspect", "start": 17}))

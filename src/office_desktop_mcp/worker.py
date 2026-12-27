@@ -35,7 +35,8 @@ def processes(exe):
 class Visibility:
     """Sample only window visibility and owning process IDs, never window content."""
 
-    def __init__(self):
+    def __init__(self, executables=()):
+        self.executables = executables
         self.seen = set()
         self.polls = 0
         self.failed = False
@@ -46,13 +47,21 @@ class Visibility:
         def visit(hwnd, _):
             try:
                 if win32gui.IsWindowVisible(hwnd):
-                    self.seen.add(win32process.GetWindowThreadProcessId(hwnd)[1])
+                    pid = win32process.GetWindowThreadProcessId(hwnd)[1]
+                    if not self.executables or pid in self.tracked:
+                        self.seen.add(pid)
             except win32gui.error:
                 pass
             return True
 
         try:
             while not self.finished.is_set():
+                if self.executables:
+                    self.tracked = {
+                        p.pid
+                        for p in psutil.process_iter(["name"])
+                        if (p.info["name"] or "").upper() in self.executables
+                    }
                 win32gui.EnumWindows(visit, None)
                 self.polls += 1
                 self.finished.wait(0.05)
@@ -211,6 +220,46 @@ def automate(kind, actions, src, dest, pdf):
     }
 
 
+def word_with_mathtype(actions, src, dest, report, root):
+    from . import mathtype_client as mathtype
+
+    script = mathtype.entrypoint()
+    ordinary, blocks, slots = mathtype.plan(actions)
+    if not dest or not (src or ordinary):
+        raise ValueError("Use a new DOCX destination and a source document for existing markers.")
+    draft = root / "markers.docx"
+    if ordinary:
+        initial = automate("word", ordinary, src, draft, None)
+        check_package(draft, "word")
+    else:
+        draft = src
+        initial = {"results": []}
+    # The renderer starts its own Word instance and can reuse an existing MathType server.
+    # Measure all three process names during this pass, including any existing windows.
+    probe = Visibility({"WINWORD.EXE", "MATHTYPE.EXE", "MATHTYPELIB.EXE"})
+    probe.thread.start()
+    try:
+        details = mathtype.render(script, draft, dest, blocks)
+    finally:
+        probe.finished.set()
+        probe.thread.join(2)
+    details["window_samples"] = probe.polls
+    details["any_word_or_mathtype_window_observed"] = (
+        bool(probe.seen) if probe.polls and not probe.failed and not probe.thread.is_alive() else None
+    )
+    check_package(dest, "word")
+    final = automate("word", [{"op": "inspect", "max_chars": 1}], dest, None, report)
+    if final["results"][0]["mathtype"] != details["quality"]["objects"]:
+        raise RuntimeError("Saved MathType object count did not match Word readback.")
+    results = [initial["results"][s] if isinstance(s, int) else s for s in slots]
+    return {
+        "results": results,
+        "mathtype": details,
+        "runtime": final["runtime"],
+        "preparation_runtime": initial.get("runtime"),
+    }
+
+
 def execute(kind, actions, source, output, pdf):
     suffix = FORMATS[kind][0]
     with tempfile.TemporaryDirectory(prefix="office-mcp-") as folder:
@@ -222,7 +271,10 @@ def execute(kind, actions, source, output, pdf):
             shutil.copyfile(source, src)
             check_package(src, kind)
         with exclusive(kind):
-            result = automate(kind, actions, src, dest, report)
+            if kind == "word" and any(a["op"] == "mathtype" for a in actions):
+                result = word_with_mathtype(actions, src, dest, report, root)
+            else:
+                result = automate(kind, actions, src, dest, report)
         if dest:
             check_package(dest, kind)
         if report:
