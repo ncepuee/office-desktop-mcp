@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title">
+  <title id="title">Office Desktop MCP, four folded sheets</title>
+  <path fill="#F45839" d="M14 56V29A19 19 0 0 1 33 10h41L49 35H39v21L14 81Z"/>
+  <path fill="#72B72B" d="M56 35 81 10l33 33v23L89 41v-6Z"/>
+  <path fill="#F5B400" d="M89 48l25 25v26a19 19 0 0 1-19 19H54l25-25h10Z"/>
+  <path fill="#1689DB" d="M14 88 39 63v30h33l-25 25H33a19 19 0 0 1-19-19Z"/>
+  <path fill="#1689DB" d="M49 49h30v6H49zm0 12h30v6H49zm0 12h19v6H49z"/>
+</svg>
